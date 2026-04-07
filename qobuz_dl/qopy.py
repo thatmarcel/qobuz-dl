@@ -32,8 +32,6 @@ class Client:
             {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:83.0) Gecko/20100101 Firefox/83.0",
                 "X-App-Id": self.id,
-                "Content-Type": "application/json;charset=UTF-8"
-
             }
         )
         self.base = "https://www.qobuz.com/api.json/0.2/"
@@ -76,7 +74,6 @@ class Client:
             }
         elif epoint == "favorite/getUserFavorites":
             unix = time.time()
-            # r_sig = "userLibrarygetAlbumsList" + str(unix) + kwargs["sec"]
             r_sig = "favoritegetUserFavorites" + str(unix) + kwargs["sec"]
             r_sig_hashed = hashlib.md5(r_sig.encode("utf-8")).hexdigest()
             params = {
@@ -105,7 +102,12 @@ class Client:
             }
         else:
             params = kwargs
-        r = self.session.get(self.base + epoint, params=params)
+
+        if epoint == "user/login":
+            r = self.session.post(self.base + epoint, data=params)
+        else:
+            r = self.session.get(self.base + epoint, params=params)
+
         if epoint == "user/login":
             if r.status_code == 401:
                 raise AuthenticationError("Invalid credentials.\n" + RESET)
@@ -123,13 +125,24 @@ class Client:
         return r.json()
 
     def auth(self, email, pwd):
-        usr_info = self.api_call("user/login", email=email, pwd=pwd)
-        if not usr_info["user"]["credential"]["parameters"]:
-            raise IneligibleError("Free accounts are not eligible to download tracks.")
-        self.uat = usr_info["user_auth_token"]
+        # Direct email/password login no longer works due to Qobuz's reCAPTCHA.
+        # pwd should be a valid user_auth_token grabbed from your browser:
+        #   1. Log into qobuz.com in Chrome/Firefox
+        #   2. Open DevTools (F12) -> Network tab
+        #   3. Refresh the page
+        #   4. Click any request to qobuz.com/api.json
+        #   5. Look in Response JSON for "user_auth_token"
+        #   6. Run: qobuz-dl -r  and paste the token as your password
+        if not pwd or len(pwd) < 20:
+            raise AuthenticationError(
+                "No valid auth token found.\n"
+                "Grab your user_auth_token from browser DevTools and run: qobuz-dl -r\n"
+                + RESET
+            )
+        self.uat = pwd.strip()
         self.session.headers.update({"X-User-Auth-Token": self.uat})
-        self.label = usr_info["user"]["credential"]["parameters"]["short_label"]
-        logger.info(f"{GREEN}Membership: {self.label}")
+        self.label = "Unknown"
+        logger.info(f"{GREEN}Token loaded OK")
 
     def multi_meta(self, epoint, key, id, type):
         total = 1
@@ -204,13 +217,10 @@ class Client:
 
     def cfg_setup(self):
         for secret in self.secrets:
-            # Falsy secrets
             if not secret:
                 continue
-
             if self.test_secret(secret):
                 self.sec = secret
                 break
-
         if self.sec is None:
             raise InvalidAppSecretError("Can't find any valid app secret.\n" + RESET)
