@@ -1,0 +1,26 @@
+[project]
+name = "qobuz-dl"
+version = "0.9.9.10+patched"
+description = "fork with patches from upstream issue"
+readme = "README.md"
+authors = [
+    { name = "Vitiko", email = "vhnz98@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "beautifulsoup4>=4.14.3",
+    "colorama>=0.4.6",
+    "mutagen>=1.47.0",
+    "pathvalidate>=3.3.1",
+    "pick==1.6.0",
+    "requests>=2.33.1",
+    "tqdm>=4.67.3",
+]
+
+[project.scripts]
+qobuz-dl = "qobuz_dl:main"
+qdl = "qobuz_dl:main"
+
+[build-system]
+requires = ["uv_build>=0.11.3,<0.12.0"]
+build-backend = "uv_build"
